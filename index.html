@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#050607" />
+    <meta
+      name="description"
+      content="基于真实太阳位置计算的三维全球昼夜光照演算工具"
+    />
+    <title>SOLARIS // 全球光照演算</title>
+  </head>
+  <body>
+    <div id="app" data-active-panel="observation">
+      <main id="scene" aria-label="可交互的三维全球光照模型"></main>
+
+      <div class="scene-vignette" aria-hidden="true"></div>
+      <div class="scanlines" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <div class="brand-lockup">
+          <span class="brand-icon"><i data-lucide="orbit"></i></span>
+          <div>
+            <p class="eyebrow">SOLAR OBSERVATION SYSTEM</p>
+            <h1>SOLARIS <span>// 全球光照演算</span></h1>
+          </div>
+        </div>
+
+        <div class="utc-clock">
+          <span id="utc-date">2026 · 07 · 18</span>
+          <strong id="utc-time">00:00:00</strong>
+          <span>UTC</span>
+        </div>
+
+        <div class="top-actions">
+          <span class="system-status live" id="system-status" aria-live="polite">
+            <span></span><strong>实时同步</strong>
+          </span>
+          <button class="icon-button" id="reset-view" type="button" aria-label="重置视角" data-tooltip="重置视角">
+            <i data-lucide="scan-line"></i>
+          </button>
+          <button class="icon-button" id="share-state" type="button" aria-label="复制当前状态链接" data-tooltip="复制状态链接">
+            <i data-lucide="share-2"></i>
+          </button>
+          <button class="icon-button" id="fullscreen" type="button" aria-label="全屏显示" data-tooltip="全屏显示">
+            <i data-lucide="maximize-2" class="maximize-icon"></i>
+            <i data-lucide="minimize-2" class="minimize-icon"></i>
+          </button>
+        </div>
+      </header>
+
+      <nav class="mobile-panel-nav segmented" aria-label="数据面板">
+        <button type="button" data-panel-target="observation" aria-pressed="true">观测</button>
+        <button type="button" data-panel-target="telemetry" aria-pressed="false">遥测</button>
+        <button type="button" data-panel-target="none" aria-pressed="false">场景</button>
+      </nav>
+
+      <aside class="observation-panel hud-panel" id="observation-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">OBSERVATION NODE</p>
+            <h2>观测站</h2>
+          </div>
+          <span id="station-code">BJS / 01</span>
+        </div>
+
+        <label class="select-label" for="city-select">定位城市</label>
+        <div class="select-wrap">
+          <i data-lucide="map-pin"></i>
+          <select id="city-select" aria-label="选择观测城市"></select>
+          <i data-lucide="chevron-down"></i>
+        </div>
+        <div class="location-tools">
+          <div class="location-actions">
+            <button id="pick-location" class="pick-location-button" type="button" aria-pressed="false">
+              <i data-lucide="crosshair"></i><span>地图选点</span>
+            </button>
+            <button id="coordinate-location" class="pick-location-button" type="button">
+              <i data-lucide="navigation"></i><span>输入坐标</span>
+            </button>
+          </div>
+          <output id="station-coords">39.90°N / 116.41°E</output>
+        </div>
+
+        <div class="local-time-block">
+          <div class="status-row">
+            <span class="light-status day" id="light-status"><span></span>日照区</span>
+            <span id="timezone-label">GMT+8</span>
+          </div>
+          <strong id="local-time">20:00</strong>
+          <span id="local-date">07月18日 · 周六</span>
+        </div>
+
+        <dl class="metric-grid">
+          <div>
+            <dt>太阳高度</dt>
+            <dd id="solar-altitude">+32.4°</dd>
+          </div>
+          <div>
+            <dt>太阳方位</dt>
+            <dd id="solar-azimuth">241°</dd>
+          </div>
+          <div>
+            <dt>日出</dt>
+            <dd id="sunrise">04:58</dd>
+          </div>
+          <div>
+            <dt>日落</dt>
+            <dd id="sunset">19:38</dd>
+          </div>
+        </dl>
+
+        <div class="daylight-meter">
+          <div>
+            <span>昼长</span>
+            <strong id="daylight-duration">14h 40m</strong>
+          </div>
+          <div class="meter-track"><span id="daylight-bar"></span></div>
+        </div>
+      </aside>
+
+      <aside class="telemetry-panel hud-panel" id="telemetry-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">SOLAR TELEMETRY</p>
+            <h2>太阳遥测</h2>
+          </div>
+          <i data-lucide="radio-tower"></i>
+        </div>
+
+        <div class="telemetry-primary">
+          <span>太阳直射点</span>
+          <strong id="subsolar-coords">23.1°N / 59.4°W</strong>
+        </div>
+
+        <dl class="telemetry-list">
+          <div>
+            <dt>赤纬角</dt>
+            <dd id="declination">+21.3°</dd>
+          </div>
+          <div>
+            <dt>地日距离</dt>
+            <dd id="sun-distance">1.016 AU</dd>
+          </div>
+          <div>
+            <dt>儒略日</dt>
+            <dd id="julian-date">2461239.5</dd>
+          </div>
+          <div>
+            <dt>太阳赤经</dt>
+            <dd id="right-ascension">118.4°</dd>
+          </div>
+        </dl>
+
+        <div class="vector-readout" aria-hidden="true">
+          <div class="vector-axis"><span>X</span><i id="vector-x"></i></div>
+          <div class="vector-axis"><span>Y</span><i id="vector-y"></i></div>
+          <div class="vector-axis"><span>Z</span><i id="vector-z"></i></div>
+        </div>
+
+        <div class="terminator-key">
+          <span><i class="key-day"></i>DAY</span>
+          <span><i class="key-twilight"></i>TWILIGHT</span>
+          <span><i class="key-night"></i>NIGHT</span>
+        </div>
+      </aside>
+
+      <section class="timeline-panel hud-panel" aria-label="时间控制器">
+        <div class="timeline-main">
+          <button class="play-button" id="play-toggle" type="button" aria-label="播放时间演算">
+            <i data-lucide="play" class="play-icon"></i>
+            <i data-lucide="pause" class="pause-icon"></i>
+          </button>
+
+          <div class="timeline-track-wrap">
+            <div class="timeline-meta">
+              <div class="date-control">
+                <i data-lucide="calendar-days"></i>
+                <input id="date-input" type="date" min="1900-01-01" max="2100-12-31" aria-label="演算日期" />
+              </div>
+              <div class="timeline-readout">
+                <div class="time-basis-control segmented" role="group" aria-label="时间基准">
+                  <button type="button" data-time-basis="utc" class="active" aria-pressed="true">UTC</button>
+                  <button type="button" data-time-basis="local" aria-pressed="false">当地</button>
+                </div>
+                <span id="timeline-time">00:00 UTC</span>
+              </div>
+            </div>
+            <input id="time-range" type="range" min="0" max="1439" step="1" value="720" aria-label="一天中的时间" />
+            <div class="time-ticks" aria-hidden="true">
+              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+            </div>
+          </div>
+
+          <button class="now-button" id="set-now" type="button" aria-label="回到实时同步">
+            <i data-lucide="locate-fixed"></i><span>现在</span>
+          </button>
+
+          <button class="timeline-expand icon-button" id="timeline-expand" type="button" aria-label="展开图层与显示设置" aria-expanded="false" data-tooltip="图层与显示设置">
+            <i data-lucide="sliders-horizontal"></i>
+          </button>
+
+          <div class="speed-control segmented" aria-label="播放速度">
+            <button type="button" data-speed="1" aria-pressed="false" aria-label="每秒推进 5 分钟">5m/s</button>
+            <button type="button" data-speed="4" class="active" aria-pressed="true" aria-label="每秒推进 20 分钟">20m/s</button>
+            <button type="button" data-speed="12" aria-pressed="false" aria-label="每秒推进 1 小时">1h/s</button>
+            <button type="button" data-speed="48" aria-pressed="false" aria-label="每秒推进 4 小时">4h/s</button>
+          </div>
+        </div>
+
+        <div class="view-controls">
+          <div class="view-segments">
+            <div class="style-control segmented" aria-label="地球风格">
+              <button type="button" data-style="1" class="active" aria-pressed="true">数字图谱</button>
+              <button type="button" data-style="0" aria-pressed="false">卫星影像</button>
+            </div>
+            <div class="mode-control segmented" aria-label="渲染模式">
+              <button type="button" data-mode="0" class="active" aria-pressed="true">昼夜合成</button>
+              <button type="button" data-mode="1" aria-pressed="false">光照解析</button>
+              <button type="button" data-mode="2" aria-pressed="false">城市夜光</button>
+            </div>
+          </div>
+
+          <div class="toggle-group">
+            <label class="toggle-control"><input id="cloud-toggle" type="checkbox" checked /><span></span>云层</label>
+            <label class="toggle-control"><input id="boundary-toggle" type="checkbox" checked /><span></span>国界</label>
+            <label class="toggle-control"><input id="grid-toggle" type="checkbox" checked /><span></span>经纬网</label>
+            <label class="toggle-control"><input id="city-toggle" type="checkbox" checked /><span></span>城市</label>
+            <label class="toggle-control"><input id="rotate-toggle" type="checkbox" /><span></span>自旋</label>
+          </div>
+        </div>
+      </section>
+
+      <div id="city-tooltip" class="city-tooltip" role="tooltip"></div>
+
+      <dialog id="location-dialog" class="location-dialog" aria-labelledby="location-dialog-title">
+        <form id="location-form">
+          <div class="dialog-heading">
+            <div>
+              <p class="eyebrow">CUSTOM OBSERVATION NODE</p>
+              <h2 id="location-dialog-title">输入观测坐标</h2>
+            </div>
+            <button class="icon-button" id="close-location-dialog" type="button" aria-label="关闭坐标输入">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <div class="coordinate-fields">
+            <label for="latitude-input">纬度 <span>−90 至 90</span></label>
+            <input id="latitude-input" name="latitude" type="number" min="-90" max="90" step="0.0001" required />
+            <label for="longitude-input">经度 <span>−180 至 180</span></label>
+            <input id="longitude-input" name="longitude" type="number" min="-180" max="180" step="0.0001" required />
+          </div>
+          <p class="dialog-status" id="location-dialog-status" role="status"></p>
+          <div class="dialog-actions">
+            <button class="secondary-button" id="use-geolocation" type="button">
+              <i data-lucide="locate-fixed"></i><span>设备定位</span>
+            </button>
+            <button class="secondary-button" id="cancel-location" type="button">取消</button>
+            <button class="primary-button" type="submit">应用坐标</button>
+          </div>
+        </form>
+      </dialog>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+      <div id="loading" class="loading-screen" role="status" aria-live="polite">
+        <div class="loader-orbit"><span></span></div>
+        <p>INITIALIZING PLANETARY MODEL</p>
+        <div class="loader-line"><span></span></div>
+        <button id="retry-load" class="secondary-button" type="button">重新加载</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
