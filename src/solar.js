@@ -1,5 +1,8 @@
+import { getCalendarDate } from "./time.js";
+
 const DEG = Math.PI / 180;
 const RAD = 180 / Math.PI;
+const DAY_MS = 86400000;
 
 export function normalizeDegrees(value) {
   return ((value % 360) + 360) % 360;
@@ -51,8 +54,8 @@ export function getSunPosition(date) {
   };
 }
 
-export function getSolarHorizontal(date, latitude, longitude) {
-  const sun = getSunPosition(date);
+export function getSolarHorizontal(date, latitude, longitude, sunPosition = null) {
+  const sun = sunPosition ?? getSunPosition(date);
   const latitudeRad = latitude * DEG;
   const declinationRad = sun.declination * DEG;
   const hourAngle = normalizeLongitude(longitude - sun.subsolarLongitude) * DEG;
@@ -83,7 +86,13 @@ function getDayOfYear(date, calendarDate) {
   return Math.floor((Date.UTC(year, month, day) - start) / 86400000);
 }
 
-export function getSunEvents(date, latitude, longitude, calendarDate = null) {
+export function getSunEvents(
+  date,
+  latitude,
+  longitude,
+  calendarDate = null,
+  timeZone = null,
+) {
   const dayOfYear = getDayOfYear(date, calendarDate);
   const utcHours = calendarDate ? 12 : date.getUTCHours() + date.getUTCMinutes() / 60;
   const gamma = (2 * Math.PI * (dayOfYear - 1 + (utcHours - 12) / 24)) / 365;
@@ -121,9 +130,14 @@ export function getSunEvents(date, latitude, longitude, calendarDate = null) {
   const solarNoonMinutes = 720 - 4 * longitude - equationOfTime;
   const sunriseMinutes = solarNoonMinutes - 4 * hourAngleDegrees;
   const sunsetMinutes = solarNoonMinutes + 4 * hourAngleDegrees;
-  const utcMidnight = calendarDate
+  let utcMidnight = calendarDate
     ? Date.UTC(calendarDate.year, calendarDate.month - 1, calendarDate.day)
     : Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  if (calendarDate && timeZone) {
+    const solarNoon = new Date(utcMidnight + solarNoonMinutes * 60000);
+    const noonCalendarDate = getCalendarDate(solarNoon, timeZone);
+    utcMidnight += (calendarDayNumber(calendarDate) - calendarDayNumber(noonCalendarDate)) * DAY_MS;
+  }
 
   return {
     state: "normal",
@@ -131,6 +145,13 @@ export function getSunEvents(date, latitude, longitude, calendarDate = null) {
     sunrise: new Date(utcMidnight + sunriseMinutes * 60000),
     sunset: new Date(utcMidnight + sunsetMinutes * 60000),
   };
+}
+
+function calendarDayNumber({ year, month, day }) {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(0, 0, 0, 0);
+  return Math.floor(date.getTime() / DAY_MS);
 }
 
 export function formatDaylightDuration(dayLengthMinutes) {

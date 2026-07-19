@@ -73,3 +73,7 @@ npm run build
 ## Data And Visual Assets
 
 Earth textures are derived from NASA and NASA/NOAA imagery distributed through the Three.js examples collection. Country polygons and borders use Natural Earth public-domain data. Bundled Noto Sans SC fonts are licensed under the SIL Open Font License. See [ATTRIBUTION.md](ATTRIBUTION.md) for details.
+
+## License
+
+This project is released under the [MIT License](LICENSE). Third-party data and visual assets remain subject to the terms documented in [ATTRIBUTION.md](ATTRIBUTION.md).

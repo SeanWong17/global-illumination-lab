@@ -373,6 +373,8 @@ const clock = new THREE.Clock();
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let renderNeeded = true;
 let lastLiveUpdate = 0;
+let lastReadoutUpdate = 0;
+let sunEventsCache = { key: "", events: null };
 let panelBeforeSettings = "observation";
 
 applyControlState();
@@ -391,16 +393,12 @@ animate();
 
 async function loadTextures() {
   const loader = new THREE.TextureLoader();
-  const [dayMap, nightMap, cloudMap, countryData] = await Promise.all([
+  const [dayMap, nightMap, cloudMap, atlasMap] = await Promise.all([
     loader.loadAsync(publicAssetUrl("textures/earth-day.jpg")),
     loader.loadAsync(publicAssetUrl("textures/earth-night.png")),
     loader.loadAsync(publicAssetUrl("textures/earth-clouds.png")),
-    fetch(publicAssetUrl("data/countries-50m.geojson")).then((response) => {
-      if (!response.ok) throw new Error(`Country data request failed: ${response.status}`);
-      return response.json();
-    }),
+    loader.loadAsync(publicAssetUrl("textures/earth-atlas.webp")),
   ]);
-  const atlasMap = createAtlasTexture(countryData);
 
   dayMap.colorSpace = THREE.SRGBColorSpace;
   nightMap.colorSpace = THREE.SRGBColorSpace;
@@ -416,7 +414,15 @@ async function loadTextures() {
   earthUniforms.atlasMap.value = atlasMap;
   cloudMaterial.map = cloudMap;
   cloudMaterial.needsUpdate = true;
+}
+
+async function loadCountryBorders() {
+  const response = await fetch(publicAssetUrl("data/countries-50m.geojson"));
+  if (!response.ok) throw new Error(`Country data request failed: ${response.status}`);
+  const countryData = await response.json();
+  countryBorders.clear();
   countryBorders.add(createCountryBorders(countryData));
+  requestRender();
 }
 
 function initializeModelAssets() {
@@ -431,75 +437,16 @@ function initializeModelAssets() {
       requestRender();
       renderer.render(scene, camera);
       syncUrlState();
-      requestAnimationFrame(() => elements.loading.classList.add("hidden"));
+      requestAnimationFrame(() => {
+        elements.loading.classList.add("hidden");
+        loadCountryBorders().catch((error) => console.warn("Country borders unavailable", error));
+      });
     })
     .catch((error) => {
       console.error(error);
       elements.loading.querySelector("p").textContent = t("loading.failed");
       elements.loading.classList.add("error");
     });
-}
-
-function createAtlasTexture(countryData) {
-  const width = 4096;
-  const height = 2048;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  context.fillStyle = "#0b2931";
-  context.fillRect(0, 0, width, height);
-
-  const continentColors = {
-    Asia: "#4d837b",
-    Europe: "#7a8f83",
-    Africa: "#9a8b62",
-    "North America": "#4c7b87",
-    "South America": "#688063",
-    Oceania: "#8b765b",
-    Antarctica: "#9cabad",
-  };
-
-  for (const feature of countryData.features) {
-    const color = continentColors[feature.properties.CONTINENT] ?? "#6b8076";
-    for (const polygon of getGeoJsonPolygons(feature.geometry)) {
-      drawAtlasPolygon(context, polygon, width, height, color);
-    }
-  }
-
-  return new THREE.CanvasTexture(canvas);
-}
-
-function drawAtlasPolygon(context, rings, width, height, fillStyle) {
-  context.beginPath();
-  for (const ring of rings) {
-    const points = unwrapGeoRing(ring, width, height);
-    for (const shift of [-width, 0, width]) {
-      context.moveTo(points[0].x + shift, points[0].y);
-      for (let index = 1; index < points.length; index += 1) {
-        context.lineTo(points[index].x + shift, points[index].y);
-      }
-      context.closePath();
-    }
-  }
-  context.fillStyle = fillStyle;
-  context.fill("evenodd");
-}
-
-function unwrapGeoRing(ring, width, height) {
-  const points = [];
-  let previousX = null;
-  for (const [longitude, latitude] of ring) {
-    let x = ((longitude + 180) / 360) * width;
-    const y = ((90 - latitude) / 180) * height;
-    if (previousX !== null) {
-      while (x - previousX > width / 2) x -= width;
-      while (x - previousX < -width / 2) x += width;
-    }
-    points.push({ x, y });
-    previousX = x;
-  }
-  return points;
 }
 
 function createCountryBorders(countryData) {
@@ -1318,25 +1265,24 @@ function updateCameraTween(delta) {
   if (progress >= 1) state.cameraTween = null;
 }
 
-function updateSimulation() {
+function updateSimulation({ updateReadouts = true } = {}) {
   const sun = getSunPosition(state.currentDate);
-  const localCalendarDate = getCalendarDate(state.currentDate, state.selectedCity.zone);
-  const horizontal = getSolarHorizontal(
-    state.currentDate,
-    state.selectedCity.lat,
-    state.selectedCity.lon,
-  );
-  const events = getSunEvents(
-    state.currentDate,
-    state.selectedCity.lat,
-    state.selectedCity.lon,
-    localCalendarDate,
-  );
 
   sunDirection.copy(latLonToVector(sun.subsolarLatitude, sun.subsolarLongitude)).normalize();
   directionalLight.position.copy(sunDirection).multiplyScalar(8);
   terminator.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sunDirection);
   placeSurfaceMarker(subsolarMarker, sunDirection);
+
+  if (!updateReadouts) return;
+
+  const localCalendarDate = getCalendarDate(state.currentDate, state.selectedCity.zone);
+  const horizontal = getSolarHorizontal(
+    state.currentDate,
+    state.selectedCity.lat,
+    state.selectedCity.lon,
+    sun,
+  );
+  const events = getCachedSunEvents(localCalendarDate);
 
   elements.utcDate.textContent = `${state.currentDate.getUTCFullYear()} · ${pad(
     state.currentDate.getUTCMonth() + 1,
@@ -1366,6 +1312,31 @@ function updateSimulation() {
 
   updateLocalReadout(horizontal, events);
   updateSolarReadout(sun);
+}
+
+function getCachedSunEvents(localCalendarDate) {
+  const city = state.selectedCity;
+  const key = [
+    city.zone,
+    city.lat.toFixed(6),
+    city.lon.toFixed(6),
+    localCalendarDate.year,
+    localCalendarDate.month,
+    localCalendarDate.day,
+  ].join("|");
+  if (sunEventsCache.key !== key) {
+    sunEventsCache = {
+      key,
+      events: getSunEvents(
+        state.currentDate,
+        city.lat,
+        city.lon,
+        localCalendarDate,
+        city.zone,
+      ),
+    };
+  }
+  return sunEventsCache.events;
 }
 
 function updateLocalReadout(horizontal, events) {
@@ -1600,7 +1571,9 @@ function animate(timestamp = 0) {
     renderNeeded = true;
   } else if (state.isPlaying) {
     state.currentDate = new Date(state.currentDate.getTime() + delta * state.speed * 300000);
-    updateSimulation();
+    const updateReadouts = timestamp - lastReadoutUpdate >= 100;
+    updateSimulation({ updateReadouts });
+    if (updateReadouts) lastReadoutUpdate = timestamp;
     renderNeeded = true;
   }
 

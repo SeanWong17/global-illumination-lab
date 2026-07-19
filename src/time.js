@@ -63,42 +63,92 @@ export function dateFromTimeline(dateValue, minuteOfDay, timeZone, basis) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
   if (!match) return null;
   const [, year, month, day] = match.map(Number);
+  if (!Number.isInteger(minuteOfDay) || minuteOfDay < 0 || minuteOfDay > 1439) return null;
   const hour = Math.floor(minuteOfDay / 60);
   const minute = minuteOfDay % 60;
+  const parts = { year, month, day, hour, minute, second: 0 };
+  if (!isValidDateTimeParts(parts)) return null;
 
   if (basis === "utc") {
-    return new Date(Date.UTC(year, month - 1, day, hour, minute));
+    return new Date(toWallClockTimestamp(parts));
   }
-  return zonedDateTimeToDate({ year, month, day, hour, minute, second: 0 }, timeZone);
+  if (basis !== "local") return null;
+  return zonedDateTimeToDate(parts, timeZone);
 }
 
 export function zonedDateTimeToDate(parts, timeZone) {
-  const target = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
-    parts.hour,
-    parts.minute,
-    parts.second ?? 0,
-  );
-  let timestamp = target;
+  const normalized = { ...parts, second: parts.second ?? 0 };
+  if (!isValidDateTimeParts(normalized)) return null;
 
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const actual = getZonedDateTimeParts(new Date(timestamp), timeZone);
-    const actualAsUtc = Date.UTC(
-      actual.year,
-      actual.month - 1,
-      actual.day,
-      actual.hour,
-      actual.minute,
-      actual.second,
-    );
-    const adjustment = target - actualAsUtc;
-    timestamp += adjustment;
-    if (adjustment === 0) break;
+  const target = toWallClockTimestamp(normalized);
+  const offsets = new Set();
+  for (const hours of [-48, -24, -12, 0, 12, 24, 48]) {
+    const sample = new Date(target + hours * 3600000);
+    const localParts = getZonedDateTimeParts(sample, timeZone);
+    offsets.add(toWallClockTimestamp(localParts) - sample.getTime());
   }
 
-  return new Date(timestamp);
+  const candidates = [...offsets].map((offset) => {
+    const date = new Date(target - offset);
+    const wallClock = toWallClockTimestamp(getZonedDateTimeParts(date, timeZone));
+    return { date, wallClock };
+  });
+  const exactMatches = candidates
+    .filter((candidate) => candidate.wallClock === target)
+    .sort((left, right) => left.date - right.date);
+
+  if (exactMatches.length) return exactMatches[0].date;
+
+  // Match Temporal's compatible behavior: shift nonexistent wall times forward by the DST gap.
+  const nextValid = candidates
+    .filter((candidate) => candidate.wallClock > target)
+    .sort(
+      (left, right) =>
+        left.wallClock - right.wallClock || left.date.getTime() - right.date.getTime(),
+    )[0];
+  if (nextValid) return nextValid.date;
+
+  return candidates.sort(
+    (left, right) =>
+      Math.abs(left.wallClock - target) - Math.abs(right.wallClock - target) ||
+      left.date.getTime() - right.date.getTime(),
+  )[0]?.date ?? null;
+}
+
+function toWallClockTimestamp(parts) {
+  const date = new Date(0);
+  date.setUTCFullYear(parts.year, parts.month - 1, parts.day);
+  date.setUTCHours(parts.hour, parts.minute, parts.second ?? 0, 0);
+  return date.getTime();
+}
+
+function isValidDateTimeParts(parts) {
+  const values = [parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second ?? 0];
+  if (!values.every(Number.isInteger)) return false;
+  if (
+    parts.month < 1 ||
+    parts.month > 12 ||
+    parts.day < 1 ||
+    parts.day > 31 ||
+    parts.hour < 0 ||
+    parts.hour > 23 ||
+    parts.minute < 0 ||
+    parts.minute > 59 ||
+    (parts.second ?? 0) < 0 ||
+    (parts.second ?? 0) > 59
+  ) {
+    return false;
+  }
+
+  const normalized = new Date(toWallClockTimestamp(parts));
+  return (
+    normalized.getUTCFullYear() === parts.year &&
+    normalized.getUTCMonth() + 1 === parts.month &&
+    normalized.getUTCDate() === parts.day &&
+    normalized.getUTCHours() === parts.hour &&
+    normalized.getUTCMinutes() === parts.minute &&
+    normalized.getUTCSeconds() === (parts.second ?? 0)
+  );
 }
 
 function pad(value) {

@@ -39,6 +39,27 @@ jobs:
       - name: Build site
         run: npm run build
 
+      - name: Check build size budgets
+        run: npm run check:size
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 5178 > /tmp/solaris-preview.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5178/ > /dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              cat /tmp/solaris-preview.log
+              exit 1
+            fi
+            sleep 1
+          done
+          npm run test:e2e
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 

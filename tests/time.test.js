@@ -34,3 +34,26 @@ test("zoned conversion round-trips an east-of-UTC local time", () => {
   );
   assert.equal(date.toISOString(), "2026-07-19T00:30:00.000Z");
 });
+
+test("nonexistent DST wall times move forward by the transition gap", () => {
+  const date = dateFromTimeline("2024-03-10", 2 * 60 + 30, "America/New_York", "local");
+  assert.equal(date.toISOString(), "2024-03-10T07:30:00.000Z");
+  assert.deepEqual(getTimelineParts(date, "America/New_York", "local"), {
+    year: 2024,
+    month: 3,
+    day: 10,
+    hour: 3,
+    minute: 30,
+    second: 0,
+  });
+});
+
+test("ambiguous DST wall times choose the earlier occurrence", () => {
+  const date = dateFromTimeline("2024-11-03", 1 * 60 + 30, "America/New_York", "local");
+  assert.equal(date.toISOString(), "2024-11-03T05:30:00.000Z");
+});
+
+test("timeline rejects normalized calendar dates and out-of-range minutes", () => {
+  assert.equal(dateFromTimeline("2024-02-31", 12 * 60, "UTC", "utc"), null);
+  assert.equal(dateFromTimeline("2024-02-29", 1440, "UTC", "utc"), null);
+});

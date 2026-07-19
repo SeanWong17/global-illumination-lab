@@ -44,6 +44,7 @@ test("sun events belong to the observation location calendar date", () => {
     40.7128,
     -74.006,
     { year: 2026, month: 7, day: 18 },
+    "America/New_York",
   );
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
@@ -57,4 +58,23 @@ test("sun events belong to the observation location calendar date", () => {
       .map((part) => [part.type, part.value]),
   );
   assert.deepEqual(parts, { month: "07", day: "18", year: "2026" });
+});
+
+test("sun events stay on the requested civil date across the date line", () => {
+  const events = getSunEvents(
+    new Date("2024-07-18T12:00:00Z"),
+    -13.8333,
+    -171.75,
+    { year: 2024, month: 7, day: 19 },
+    "Pacific/Apia",
+  );
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Pacific/Apia",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  assert.equal(formatter.format(events.sunrise), "2024-07-19");
+  assert.equal(formatter.format(events.sunset), "2024-07-19");
 });

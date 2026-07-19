@@ -34,3 +34,7 @@ npm run dev
 `npm test` 会校验儒略日、春分、夏至、直射点高度角、当地日历日期、昼长格式和夏令时换算。
 
 开发服务运行时，可用 `npm run test:e2e` 执行桌面、平板、手机、横屏与短屏视口的 WebGL 像素、布局、时间状态、坐标输入、URL 恢复、渲染模式和可访问性检查。
+
+## 开源协议
+
+本项目采用 [MIT License](LICENSE)，第三方数据与视觉资源的说明见 [ATTRIBUTION.md](ATTRIBUTION.md)。
