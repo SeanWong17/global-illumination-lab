@@ -668,7 +668,7 @@ dd {
   justify-content: space-between;
   padding-top: 13px;
   color: var(--muted);
-  font-family: "SFMono-Regular", Consolas, monospace;
+  font-family: "Noto Sans SC", "SFMono-Regular", Consolas, monospace;
   font-size: 7px;
 }
 

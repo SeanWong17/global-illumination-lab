@@ -2,6 +2,8 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
+[Open the live SOLARIS demo](https://seanwong17.github.io/global-illumination-lab/)
+
 SOLARIS is an interactive Three.js globe that visualizes global daylight, twilight, and night from a calculated solar position. A selected date, UTC instant, and observation location drive the subsolar point, day-night terminator, city lights, local sunrise and sunset, solar altitude, azimuth, and daylight duration.
 
 The default digital-atlas view is generated locally from Natural Earth 1:50m country data. A satellite view based on NASA imagery is also available. All visual assets are bundled with the application, so the simulation does not depend on a runtime map or tile service.
@@ -17,6 +19,16 @@ The default digital-atlas view is generated locally from Natural Earth 1:50m cou
 - Responsive observation, telemetry, and display panels for desktop and mobile
 - Simplified Chinese and English UI with URL, local preference, and browser-language detection
 - Reduced-motion support, adaptive pixel ratio, and render-on-demand while paused
+
+## Interface Preview
+
+The desktop layout keeps observation controls, live telemetry, and scene settings visible around the globe:
+
+![SOLARIS desktop global illumination interface](docs/images/solaris-desktop.jpg)
+
+On mobile, data panels and display settings collapse into a touch-friendly responsive layout:
+
+<img src="docs/images/solaris-mobile.jpg" alt="SOLARIS mobile interface in English" width="390" />
 
 ## Quick Start
 

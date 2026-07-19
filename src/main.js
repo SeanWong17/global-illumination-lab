@@ -46,6 +46,7 @@ import {
 const EARTH_RADIUS = 1.5;
 const DEFAULT_CAMERA_LOCATION = { lat: 18, lon: 112 };
 const sceneRoot = document.querySelector("#scene");
+const publicAssetUrl = (path) => `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
 
 createIcons({
   icons: {
@@ -391,10 +392,10 @@ animate();
 async function loadTextures() {
   const loader = new THREE.TextureLoader();
   const [dayMap, nightMap, cloudMap, countryData] = await Promise.all([
-    loader.loadAsync("/textures/earth-day.jpg"),
-    loader.loadAsync("/textures/earth-night.png"),
-    loader.loadAsync("/textures/earth-clouds.png"),
-    fetch("/data/countries-50m.geojson").then((response) => {
+    loader.loadAsync(publicAssetUrl("textures/earth-day.jpg")),
+    loader.loadAsync(publicAssetUrl("textures/earth-night.png")),
+    loader.loadAsync(publicAssetUrl("textures/earth-clouds.png")),
+    fetch(publicAssetUrl("data/countries-50m.geojson")).then((response) => {
       if (!response.ok) throw new Error(`Country data request failed: ${response.status}`);
       return response.json();
     }),
