@@ -122,6 +122,24 @@ for (const viewport of viewports) {
     const liveTimeAfter = await page.locator("#utc-time").textContent();
     assert.notEqual(liveTimeAfter, liveTimeBefore, `${viewport.name}: live clock did not stay synchronized`);
 
+    await page.evaluate(() => {
+      window.__datePickerOpened = 0;
+      document.querySelector("#date-input").showPicker = () => {
+        window.__datePickerOpened += 1;
+      };
+    });
+    await page.locator("#date-picker-trigger").click();
+    assert.equal(
+      await page.evaluate(() => window.__datePickerOpened),
+      1,
+      `${viewport.name}: calendar button did not open the date picker`,
+    );
+    await page.locator("#date-input").fill("2150-12-01");
+    await page.locator("#date-input").dispatchEvent("change");
+    assert.equal(await page.locator("#date-input").inputValue(), "2150-12-01");
+    assert.equal(await page.locator("#system-status strong").textContent(), "已暂停");
+    assert.match(page.url(), /time=2150-12-01/);
+
     await page.locator("#play-toggle").click();
     assert.equal(await page.locator("#system-status strong").textContent(), "演算中");
     const simulationTimeBefore = await page.locator("#utc-time").textContent();

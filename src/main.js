@@ -101,6 +101,7 @@ const elements = {
   vectorY: document.querySelector("#vector-y"),
   vectorZ: document.querySelector("#vector-z"),
   playToggle: document.querySelector("#play-toggle"),
+  datePickerTrigger: document.querySelector("#date-picker-trigger"),
   dateInput: document.querySelector("#date-input"),
   timeRange: document.querySelector("#time-range"),
   timelineTime: document.querySelector("#timeline-time"),
@@ -770,6 +771,8 @@ function wireInteractions() {
     setTimelineExpanded(isExpanded);
   });
 
+  elements.datePickerTrigger.addEventListener("click", openDatePicker);
+
   elements.dateInput.addEventListener("change", () => {
     if (!elements.dateInput.value) return;
     const nextDate = dateFromTimeline(
@@ -896,6 +899,17 @@ function wireInteractions() {
       requestRender();
     }
   });
+}
+
+function openDatePicker() {
+  elements.dateInput.focus({ preventScroll: true });
+  if (typeof elements.dateInput.showPicker !== "function") return;
+
+  try {
+    elements.dateInput.showPicker();
+  } catch {
+    // The focused date input remains editable when a browser blocks showPicker().
+  }
 }
 
 function finishLayerChange() {

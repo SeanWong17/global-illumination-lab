@@ -57,3 +57,12 @@ test("timeline rejects normalized calendar dates and out-of-range minutes", () =
   assert.equal(dateFromTimeline("2024-02-31", 12 * 60, "UTC", "utc"), null);
   assert.equal(dateFromTimeline("2024-02-29", 1440, "UTC", "utc"), null);
 });
+
+test("timeline accepts dates outside the former 1900 to 2100 window", () => {
+  const historic = dateFromTimeline("1850-06-20", 12 * 60, "UTC", "utc");
+  const future = dateFromTimeline("2150-12-01", 6 * 60 + 45, "UTC", "utc");
+
+  assert.equal(historic.toISOString(), "1850-06-20T12:00:00.000Z");
+  assert.equal(future.toISOString(), "2150-12-01T06:45:00.000Z");
+  assert.equal(formatTimelineDate(new Date("0001-01-02T00:00:00.000Z"), "UTC", "utc"), "0001-01-02");
+});

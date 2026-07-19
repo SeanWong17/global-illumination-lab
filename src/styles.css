@@ -779,13 +779,33 @@ dd {
 .date-control {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
-.date-control svg {
+.date-picker-trigger {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  flex: 0 0 24px;
+  color: var(--cyan);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.date-picker-trigger:hover,
+.date-picker-trigger:focus-visible {
+  color: #b8ffff;
+  border-color: var(--border-bright);
+  background: rgba(130, 238, 242, 0.08);
+}
+
+.date-picker-trigger svg {
   width: 13px;
   height: 13px;
-  color: var(--cyan);
 }
 
 .date-control input {

@@ -56,11 +56,11 @@ export function getTimelineParts(date, timeZone, basis) {
 
 export function formatTimelineDate(date, timeZone, basis) {
   const parts = getTimelineParts(date, timeZone, basis);
-  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`;
+  return `${String(parts.year).padStart(4, "0")}-${pad(parts.month)}-${pad(parts.day)}`;
 }
 
 export function dateFromTimeline(dateValue, minuteOfDay, timeZone, basis) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateValue);
+  const match = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(dateValue);
   if (!match) return null;
   const [, year, month, day] = match.map(Number);
   if (!Number.isInteger(minuteOfDay) || minuteOfDay < 0 || minuteOfDay > 1439) return null;

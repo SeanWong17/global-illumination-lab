@@ -178,8 +178,10 @@
           <div class="timeline-track-wrap">
             <div class="timeline-meta">
               <div class="date-control">
-                <i data-lucide="calendar-days"></i>
-                <input id="date-input" type="date" min="1900-01-01" max="2100-12-31" aria-label="演算日期" data-i18n-aria-label="timeline.date" />
+                <button class="date-picker-trigger" id="date-picker-trigger" type="button" aria-label="选择演算日期" data-i18n-aria-label="timeline.chooseDate">
+                  <i data-lucide="calendar-days"></i>
+                </button>
+                <input id="date-input" type="date" aria-label="演算日期" data-i18n-aria-label="timeline.date" />
               </div>
               <div class="timeline-readout">
                 <div class="time-basis-control segmented" role="group" aria-label="时间基准" data-i18n-aria-label="timeline.basis">
