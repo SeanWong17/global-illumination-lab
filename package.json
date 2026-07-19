@@ -1,8 +1,26 @@
 {
   "name": "global-illumination-lab",
   "version": "1.0.0",
+  "description": "Interactive Three.js globe for solar illumination, the day-night terminator, and local sun events",
   "private": true,
   "type": "module",
+  "keywords": [
+    "threejs",
+    "webgl",
+    "solar-position",
+    "day-night-cycle",
+    "interactive-globe",
+    "astronomy",
+    "geospatial",
+    "data-visualization",
+    "timezone",
+    "vite"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SeanWong17/global-illumination-lab.git"
+  },
+  "homepage": "https://github.com/SeanWong17/global-illumination-lab",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",

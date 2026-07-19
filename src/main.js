@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronDown,
   Crosshair,
+  Languages,
   LocateFixed,
   MapPin,
   Maximize2,
@@ -22,6 +23,13 @@ import {
 import tzLookup from "tz-lookup";
 import "./styles.css";
 import { CITIES, getCityByCode } from "./cities.js";
+import {
+  applyTranslations,
+  detectInitialLanguage,
+  getLanguage,
+  setLanguage,
+  t,
+} from "./i18n.js";
 import {
   formatDaylightDuration,
   getSolarHorizontal,
@@ -44,6 +52,7 @@ createIcons({
     CalendarDays,
     ChevronDown,
     Crosshair,
+    Languages,
     LocateFixed,
     MapPin,
     Maximize2,
@@ -65,6 +74,7 @@ const elements = {
   loading: document.querySelector("#loading"),
   retryLoad: document.querySelector("#retry-load"),
   systemStatus: document.querySelector("#system-status"),
+  languageToggle: document.querySelector("#language-toggle"),
   utcDate: document.querySelector("#utc-date"),
   utcTime: document.querySelector("#utc-time"),
   citySelect: document.querySelector("#city-select"),
@@ -118,6 +128,7 @@ const elements = {
 };
 
 const state = {
+  language: detectInitialLanguage(),
   currentDate: new Date(),
   selectedCity: CITIES[0],
   isPlaying: false,
@@ -140,7 +151,9 @@ const state = {
   },
 };
 
+setLanguage(state.language);
 hydrateStateFromUrl();
+applyTranslations();
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050607);
@@ -407,7 +420,7 @@ async function loadTextures() {
 
 function initializeModelAssets() {
   elements.loading.classList.remove("hidden", "error");
-  elements.loading.querySelector("p").textContent = "INITIALIZING PLANETARY MODEL";
+  elements.loading.querySelector("p").textContent = t("loading.initializing");
   countryBorders.clear();
 
   loadTextures()
@@ -421,7 +434,7 @@ function initializeModelAssets() {
     })
     .catch((error) => {
       console.error(error);
-      elements.loading.querySelector("p").textContent = "模型资源加载失败";
+      elements.loading.querySelector("p").textContent = t("loading.failed");
       elements.loading.classList.add("error");
     });
 }
@@ -670,10 +683,11 @@ function mulberry32(seed) {
 }
 
 function populateCitySelect() {
+  elements.citySelect.replaceChildren();
   const regions = [
-    ["亚洲 / 大洋洲", CITIES.slice(0, 7)],
-    ["欧洲 / 非洲", CITIES.slice(7, 14)],
-    ["美洲", CITIES.slice(14)],
+    [t("region.asiaOceania"), CITIES.slice(0, 7)],
+    [t("region.europeAfrica"), CITIES.slice(7, 14)],
+    [t("region.americas"), CITIES.slice(14)],
   ];
   for (const [label, cities] of regions) {
     const group = document.createElement("optgroup");
@@ -681,7 +695,8 @@ function populateCitySelect() {
     for (const city of cities) {
       const option = document.createElement("option");
       option.value = city.code;
-      option.textContent = `${city.name}  ${city.english}`;
+      option.textContent =
+        getLanguage() === "en" ? city.english : `${city.name}  ${city.english}`;
       group.append(option);
     }
     elements.citySelect.append(group);
@@ -714,7 +729,7 @@ function createCustomLocation(latitude, longitude) {
 
   return {
     code: "PIN",
-    name: "自定义观测点",
+    name: t("location.custom"),
     english: `${formatCoordinate(latitude, true)} / ${formatCoordinate(longitude, false)}`,
     lat: latitude,
     lon: longitude,
@@ -727,13 +742,13 @@ function upsertCustomLocationOption() {
   let option = elements.citySelect.querySelector('option[value="PIN"]');
   if (!option) {
     const group = document.createElement("optgroup");
-    group.label = "自定义";
+    group.label = t("region.custom");
     option = document.createElement("option");
     option.value = "PIN";
     group.append(option);
     elements.citySelect.append(group);
   }
-  option.textContent = `自定义观测点  ${state.customLocation.english}`;
+  option.textContent = `${t("location.custom")}  ${state.customLocation.english}`;
 }
 
 function getLongitudeTimeZone(longitude) {
@@ -746,7 +761,9 @@ function setPickingLocation(isPicking) {
   state.isPickingLocation = isPicking;
   elements.pickLocation.classList.toggle("active", isPicking);
   elements.pickLocation.setAttribute("aria-pressed", String(isPicking));
-  elements.pickLocation.querySelector("span").textContent = isPicking ? "取消选点" : "地图选点";
+  elements.pickLocation.querySelector("span").textContent = isPicking
+    ? t("observation.cancelPick")
+    : t("observation.pick");
   sceneRoot.classList.toggle("picking-location", isPicking);
   clearHover();
   requestRender();
@@ -778,6 +795,9 @@ function wireInteractions() {
     requestRender();
   });
   elements.resetView.addEventListener("click", resetCamera);
+  elements.languageToggle.addEventListener("click", () => {
+    applyLanguage(state.language === "en" ? "zh-CN" : "en");
+  });
   elements.shareState.addEventListener("click", copyStateLink);
   elements.fullscreen.addEventListener("click", toggleFullscreen);
   elements.retryLoad.addEventListener("click", initializeModelAssets);
@@ -956,6 +976,7 @@ function applyControlState() {
   controls.autoRotate = state.layers.rotate;
   terminator.visible = state.renderMode !== 2;
   updateLayerAppearance();
+  updateLanguageButton();
   setTemporalMode(state.isLive ? "live" : "paused", false);
   setActivePanel("observation", false);
   setTimelineExpanded(false);
@@ -965,17 +986,47 @@ function setTemporalMode(mode, shouldRender = true) {
   state.isLive = mode === "live";
   state.isPlaying = mode === "running";
   elements.playToggle.classList.toggle("playing", state.isPlaying);
-  elements.playToggle.setAttribute("aria-label", state.isPlaying ? "暂停时间演算" : "播放时间演算");
+  elements.playToggle.setAttribute(
+    "aria-label",
+    state.isPlaying ? t("timeline.pause") : t("timeline.play"),
+  );
 
   const labels = {
-    live: { text: "实时同步", className: "live" },
-    running: { text: "演算中", className: "running" },
-    paused: { text: "已暂停", className: "paused" },
+    live: { text: t("system.live"), className: "live" },
+    running: { text: t("system.running"), className: "running" },
+    paused: { text: t("system.paused"), className: "paused" },
   };
   const status = labels[mode];
   elements.systemStatus.className = `system-status ${status.className}`;
   elements.systemStatus.querySelector("strong").textContent = status.text;
   if (shouldRender) requestRender();
+}
+
+function applyLanguage(language) {
+  state.language = setLanguage(language);
+  applyTranslations();
+  if (state.customLocation) state.customLocation.name = t("location.custom");
+  populateCitySelect();
+  if (state.customLocation) upsertCustomLocationOption();
+  elements.locationDialogStatus.textContent = "";
+  elements.loading.querySelector("p").textContent = elements.loading.classList.contains("error")
+    ? t("loading.failed")
+    : t("loading.initializing");
+  updateLanguageButton();
+  setTemporalMode(state.isLive ? "live" : state.isPlaying ? "running" : "paused", false);
+  setPickingLocation(state.isPickingLocation);
+  setTimelineExpanded(elements.timelinePanel.classList.contains("expanded"));
+  updateFullscreenState();
+  updateSelectedCity(false);
+  updateSimulation();
+  syncUrlState();
+  requestRender();
+}
+
+function updateLanguageButton() {
+  const label = t("toolbar.languageToEnglish");
+  elements.languageToggle.setAttribute("aria-label", label);
+  elements.languageToggle.dataset.tooltip = label;
 }
 
 function setActivePanel(target, shouldRender = true) {
@@ -992,9 +1043,11 @@ function setTimelineExpanded(isExpanded) {
   elements.timelineExpand.setAttribute("aria-expanded", String(isExpanded));
   elements.timelineExpand.setAttribute(
     "aria-label",
-    isExpanded ? "收起图层与显示设置" : "展开图层与显示设置",
+    isExpanded ? t("timeline.collapseSettings") : t("timeline.expandSettings"),
   );
-  elements.timelineExpand.dataset.tooltip = isExpanded ? "收起显示设置" : "图层与显示设置";
+  elements.timelineExpand.dataset.tooltip = isExpanded
+    ? t("timeline.collapseTooltip")
+    : t("timeline.settingsTooltip");
   requestRender();
 }
 
@@ -1017,34 +1070,34 @@ function handleCoordinateSubmit(event) {
   const latitude = Number(elements.latitudeInput.value);
   const longitude = Number(elements.longitudeInput.value);
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
-    elements.locationDialogStatus.textContent = "纬度必须在 −90 至 90 之间";
+    elements.locationDialogStatus.textContent = t("status.invalidLatitude");
     return;
   }
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    elements.locationDialogStatus.textContent = "经度必须在 −180 至 180 之间";
+    elements.locationDialogStatus.textContent = t("status.invalidLongitude");
     return;
   }
   setCustomLocation(latitude, longitude);
   closeLocationDialog();
-  showToast("已应用自定义观测坐标");
+  showToast(t("status.locationApplied"));
 }
 
 function useDeviceLocation() {
   if (!navigator.geolocation) {
-    elements.locationDialogStatus.textContent = "当前浏览器不支持设备定位";
+    elements.locationDialogStatus.textContent = t("status.geolocationUnsupported");
     return;
   }
-  elements.locationDialogStatus.textContent = "正在读取设备位置…";
+  elements.locationDialogStatus.textContent = t("status.geolocationLoading");
   elements.useGeolocation.disabled = true;
   navigator.geolocation.getCurrentPosition(
     (position) => {
       elements.latitudeInput.value = position.coords.latitude.toFixed(4);
       elements.longitudeInput.value = position.coords.longitude.toFixed(4);
-      elements.locationDialogStatus.textContent = "已读取设备位置，请确认后应用";
+      elements.locationDialogStatus.textContent = t("status.geolocationReady");
       elements.useGeolocation.disabled = false;
     },
     () => {
-      elements.locationDialogStatus.textContent = "无法读取设备位置，请检查定位权限";
+      elements.locationDialogStatus.textContent = t("status.geolocationFailed");
       elements.useGeolocation.disabled = false;
     },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
@@ -1066,9 +1119,9 @@ async function copyStateLink() {
       document.execCommand("copy");
       textarea.remove();
     }
-    showToast("当前状态链接已复制");
+    showToast(t("status.linkCopied"));
   } catch {
-    showToast("复制失败，请检查浏览器权限");
+    showToast(t("status.copyFailed"));
   }
 }
 
@@ -1128,6 +1181,7 @@ function hydrateStateFromUrl() {
 function buildStateUrl(forceSnapshot = false) {
   const url = new URL(window.location.href);
   const params = new URLSearchParams();
+  params.set("lang", state.language);
   if (state.selectedCity.isCustom) {
     params.set("lat", state.selectedCity.lat.toFixed(4));
     params.set("lon", state.selectedCity.lon.toFixed(4));
@@ -1175,18 +1229,23 @@ async function toggleFullscreen() {
     } else if (document.fullscreenEnabled) {
       await document.documentElement.requestFullscreen();
     } else {
-      showToast("当前浏览器不支持全屏显示");
+      showToast(t("status.fullscreenUnsupported"));
     }
   } catch {
-    showToast("无法进入全屏显示");
+    showToast(t("status.fullscreenFailed"));
   }
 }
 
 function updateFullscreenState() {
   const isFullscreen = Boolean(document.fullscreenElement);
   elements.fullscreen.classList.toggle("fullscreen-active", isFullscreen);
-  elements.fullscreen.setAttribute("aria-label", isFullscreen ? "退出全屏" : "全屏显示");
-  elements.fullscreen.dataset.tooltip = isFullscreen ? "退出全屏" : "全屏显示";
+  elements.fullscreen.setAttribute(
+    "aria-label",
+    isFullscreen ? t("toolbar.exitFullscreen") : t("toolbar.fullscreen"),
+  );
+  elements.fullscreen.dataset.tooltip = isFullscreen
+    ? t("toolbar.exitFullscreen")
+    : t("toolbar.fullscreen");
 }
 
 function resetCamera() {
@@ -1289,7 +1348,7 @@ function updateSimulation() {
     state.selectedCity.zone,
     state.timeBasis,
   );
-  const basisLabel = state.timeBasis === "utc" ? "UTC" : "当地";
+  const basisLabel = state.timeBasis === "utc" ? "UTC" : t("timeline.localShort");
   elements.timelineTime.textContent = `${pad(timelineParts.hour)}:${pad(
     timelineParts.minute,
   )} ${basisLabel}`;
@@ -1316,21 +1375,27 @@ function updateLocalReadout(horizontal, events) {
     hourCycle: "h23",
   });
   const dateParts = formatParts(state.currentDate, city.zone, {
-    month: "2-digit",
+    month: state.language === "en" ? "short" : "2-digit",
     day: "2-digit",
     weekday: "short",
   });
   const zoneParts = formatParts(state.currentDate, city.zone, { timeZoneName: "shortOffset" });
 
   elements.localTime.textContent = `${timeParts.hour}:${timeParts.minute}`;
-  elements.localDate.textContent = `${dateParts.month}月${dateParts.day}日 · ${dateParts.weekday}`;
+  elements.localDate.textContent =
+    state.language === "en"
+      ? `${dateParts.weekday} · ${dateParts.month} ${dateParts.day}`
+      : `${dateParts.month}月${dateParts.day}日 · ${dateParts.weekday}`;
   elements.timezoneLabel.textContent = zoneParts.timeZoneName.replace("GMT", "UTC");
   elements.solarAltitude.textContent = formatSignedAngle(horizontal.altitude);
   elements.solarAzimuth.textContent = `${Math.round(horizontal.azimuth)}°`;
 
-  let status = { className: "night", label: "夜间区" };
-  if (horizontal.altitude >= 0) status = { className: "day", label: "日照区" };
-  else if (horizontal.altitude >= -6) status = { className: "twilight", label: "曙暮光" };
+  let status = { className: "night", label: t("observation.night") };
+  if (horizontal.altitude >= 0) {
+    status = { className: "day", label: t("observation.day") };
+  } else if (horizontal.altitude >= -6) {
+    status = { className: "twilight", label: t("observation.twilight") };
+  }
   elements.lightStatus.className = `light-status ${status.className}`;
   elements.lightStatus.innerHTML = `<span></span>${status.label}`;
 
@@ -1338,11 +1403,11 @@ function updateLocalReadout(horizontal, events) {
     elements.sunrise.textContent = formatTimeInZone(events.sunrise, city.zone);
     elements.sunset.textContent = formatTimeInZone(events.sunset, city.zone);
   } else if (events.state === "polar-day") {
-    elements.sunrise.textContent = "极昼";
-    elements.sunset.textContent = "极昼";
+    elements.sunrise.textContent = t("solar.polarDay");
+    elements.sunset.textContent = t("solar.polarDay");
   } else {
-    elements.sunrise.textContent = "极夜";
-    elements.sunset.textContent = "极夜";
+    elements.sunrise.textContent = t("solar.polarNight");
+    elements.sunset.textContent = t("solar.polarNight");
   }
 
   elements.daylightDuration.textContent = formatDaylightDuration(events.dayLengthMinutes);
@@ -1365,7 +1430,10 @@ function updateSolarReadout(sun) {
 
 function formatParts(date, timeZone, options) {
   return Object.fromEntries(
-    new Intl.DateTimeFormat("zh-CN", { timeZone, ...options })
+    new Intl.DateTimeFormat(state.language === "en" ? "en-US" : "zh-CN", {
+      timeZone,
+      ...options,
+    })
       .formatToParts(date)
       .filter((part) => part.type !== "literal")
       .map((part) => [part.type, part.value]),
@@ -1373,7 +1441,7 @@ function formatParts(date, timeZone, options) {
 }
 
 function formatTimeInZone(date, timeZone) {
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(state.language === "en" ? "en-US" : "zh-CN", {
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
@@ -1426,7 +1494,7 @@ function handlePointerMove(event) {
 
     const coordinates = vectorToLatLon(earth.worldToLocal(earthHit.point.clone()));
     renderer.domElement.style.cursor = "crosshair";
-    elements.tooltip.innerHTML = `<strong>自定义观测点</strong><span>${formatCoordinatePrecise(
+    elements.tooltip.innerHTML = `<strong>${t("location.custom")}</strong><span>${formatCoordinatePrecise(
       coordinates.lat,
       true,
     )} / ${formatCoordinatePrecise(coordinates.lon, false)}</span>`;
@@ -1451,7 +1519,13 @@ function handlePointerMove(event) {
   state.hoveredMarker = markerHit;
   markerHit.scale.setScalar(markerHit.userData.city.code === state.selectedCity.code ? 1.55 : 1.35);
   renderer.domElement.style.cursor = "pointer";
-  elements.tooltip.innerHTML = `<strong>${markerHit.userData.city.name}</strong><span>${markerHit.userData.city.code} · ${markerHit.userData.city.english}</span>`;
+  const cityTitle =
+    state.language === "en" ? markerHit.userData.city.english : markerHit.userData.city.name;
+  const cityDetail =
+    state.language === "en"
+      ? `${markerHit.userData.city.code} · ${markerHit.userData.city.name}`
+      : `${markerHit.userData.city.code} · ${markerHit.userData.city.english}`;
+  elements.tooltip.innerHTML = `<strong>${cityTitle}</strong><span>${cityDetail}</span>`;
   elements.tooltip.style.left = `${event.clientX + 16}px`;
   elements.tooltip.style.top = `${event.clientY + 16}px`;
   elements.tooltip.classList.add("visible");

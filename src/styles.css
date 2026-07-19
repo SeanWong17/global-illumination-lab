@@ -1272,6 +1272,10 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 1040px) {
+  html[lang="en"] h1 span {
+    display: none;
+  }
+
   .mobile-panel-nav {
     position: absolute;
     z-index: 11;
@@ -1333,6 +1337,17 @@ input[type="range"]::-moz-range-thumb {
   .top-actions .icon-button {
     width: 44px;
     height: 44px;
+  }
+
+  .top-actions .language-button {
+    position: absolute;
+    z-index: 12;
+    top: 108px;
+    right: 14px;
+  }
+
+  .top-actions .language-button::after {
+    display: none;
   }
 
   h1 {

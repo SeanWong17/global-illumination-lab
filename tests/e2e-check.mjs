@@ -16,6 +16,7 @@ const results = [];
 for (const viewport of viewports) {
   const context = await browser.newContext({
     viewport,
+    locale: "zh-CN",
     permissions: ["clipboard-read", "clipboard-write"],
   });
   const page = await context.newPage();
@@ -43,6 +44,27 @@ for (const viewport of viewports) {
   assert.equal(initialLayout.horizontalOverflow, false, `${viewport.name}: horizontal overflow`);
   assert.equal(initialLayout.verticalOverflow, false, `${viewport.name}: vertical overflow`);
   assert.equal(initialLayout.fontReady, true, `${viewport.name}: Chinese web font is unavailable`);
+
+  await page.locator("#language-toggle").click();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  assert.equal(await page.locator(".observation-panel h2").textContent(), "Observation");
+  assert.equal(await page.locator("#system-status strong").textContent(), "Live sync");
+  assert.match(page.url(), /lang=en/);
+  const englishLayout = await getLayout(page);
+  assert.equal(englishLayout.observationTimelineOverlap, false, `${viewport.name}: English panels overlap`);
+  assert.equal(englishLayout.horizontalOverflow, false, `${viewport.name}: English UI overflows horizontally`);
+  assert.equal(englishLayout.verticalOverflow, false, `${viewport.name}: English UI overflows vertically`);
+  await page.screenshot({ path: `/tmp/solaris-${viewport.name}-english.png`, fullPage: true });
+
+  if (viewport.name === "desktop") {
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator("#loading").waitFor({ state: "hidden" });
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.match(await page.title(), /Global Illumination Lab/);
+  }
+  await page.locator("#language-toggle").click();
+  assert.equal(await page.locator("html").getAttribute("lang"), "zh-CN");
+  assert.equal(await page.locator("#system-status strong").textContent(), "实时同步");
 
   const usesPanelSwitcher = viewport.width <= 1040;
   const usesCompactTimeline = viewport.width <= 760 || viewport.height <= 700;
@@ -153,6 +175,7 @@ for (const viewport of viewports) {
     const sharedUrl = await page.evaluate(() => navigator.clipboard.readText());
     assert.match(sharedUrl, /time=/);
     assert.match(sharedUrl, /lat=31.2304/);
+    assert.match(sharedUrl, /lang=zh-CN/);
 
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("#loading").waitFor({ state: "hidden" });
